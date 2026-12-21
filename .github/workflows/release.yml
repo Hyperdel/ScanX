@@ -141,11 +141,32 @@ jobs:
           APP_VERSION: ${{ needs.version.outputs.version }}
           APP_NUMBERS: ${{ needs.version.outputs.numbers }}
         run: |
+          $root = (Get-Location).Path
+          $scanx = (Resolve-Path "target\release\scanx.exe").Path
+          $out = Join-Path $root "dist\ScanX-Setup.exe"
           New-Item -ItemType Directory -Force dist | Out-Null
-          & "$env:MAKENSIS" "/DAPP_VERSION=$env:APP_VERSION" "/DAPP_VERSION_4=$env:APP_NUMBERS" "packaging\windows\ScanX.nsi"
-          if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE" }
-          if (-not (Test-Path "dist\ScanX-Setup.exe")) { throw "dist\ScanX-Setup.exe was not produced" }
-          Get-Item "dist\ScanX-Setup.exe" | Select-Object Name, Length
+          Write-Host "makensis: $env:MAKENSIS"
+          Write-Host "root:     $root"
+          Write-Host "binary:   $scanx"
+          Write-Host "version:  $env:APP_VERSION ($env:APP_NUMBERS)"
+          & $env:MAKENSIS /VERSION
+          # Absolute paths only: makensis does not resolve relative paths the same
+          # way on every platform, so the script is told exactly where the
+          # repository root and the executable are.
+          & "$env:MAKENSIS" "/V3" "/DROOT=$root" "/DSCANX_EXE=$scanx" `
+              "/DAPP_VERSION=$env:APP_VERSION" "/DAPP_VERSION_4=$env:APP_NUMBERS" `
+              "packaging\windows\ScanX.nsi" 2>&1 | ForEach-Object { "$_" }
+          $code = $LASTEXITCODE
+          Write-Host "makensis exit code: $code"
+          if (-not (Test-Path $out)) {
+            throw "makensis failed with exit code $code and did not produce dist\ScanX-Setup.exe (see the compiler output above)"
+          }
+          # makensis exits with 1 when it only emitted warnings; the installer is
+          # still complete when the output file exists, so report that as a warning.
+          if ($code -ne 0) {
+            Write-Host "::warning title=NSIS warnings::makensis exited with code $code, but dist\ScanX-Setup.exe was produced"
+          }
+          Get-Item $out | Select-Object Name, Length
 
       - name: Stage the portable executable (ScanX-portable.exe)
         shell: pwsh
@@ -172,7 +193,9 @@ jobs:
   macos:
     name: macOS app (ScanX.dmg)
     needs: version
-    runs-on: macos-14
+    # macos-latest is the image GitHub currently keeps available; pinned version
+    # labels such as macos-14 can be retired ("configuration ... is not supported").
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 

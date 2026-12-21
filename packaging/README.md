@@ -29,14 +29,16 @@ Debian/Ubuntu); point it at the cross-compiled executable if it is not in `targe
 cargo build --release --target x86_64-pc-windows-gnu --bin scanx
 mkdir -p dist
 makensis -DAPP_VERSION=1.0.0 -DAPP_VERSION_4=1.0.0.0 \
-  -DSCANX_EXE="$PWD/target/x86_64-pc-windows-gnu/release/scanx.exe" \
+  -DROOT="$PWD" -DSCANX_EXE="$PWD/target/x86_64-pc-windows-gnu/release/scanx.exe" \
   packaging/windows/ScanX.nsi
 ```
 
-`-DSCANX_EXE=…` overrides the default `target/release/scanx.exe`; pass it as an **absolute** path, because
-makensis changes into the script's folder (`packaging/windows/`) while compiling. Both `/DNAME=VALUE` and
-`-DNAME=VALUE` are accepted. On Windows you can also simply put `scanx.exe` in `target\release\` and omit
-the override.
+`-DROOT=…` overrides the repository root the script finds `LICENSE`, `README.md`, `assets/brand/scanx.ico`
+and the output folder `dist/` under, and `-DSCANX_EXE=…` overrides the default `target/release/scanx.exe`.
+Pass both as **absolute** paths in any scripted build: makensis does not resolve relative paths the same way
+on every platform (the release workflow passes `ROOT` and `SCANX_EXE` as absolute paths for that reason).
+Both `/DNAME=VALUE` and `-DNAME=VALUE` are accepted. On Windows you can also simply build with
+`cargo build --release`, put `scanx.exe` in `target\release\` and omit both overrides.
 
 What `ScanX.nsi` does:
 
