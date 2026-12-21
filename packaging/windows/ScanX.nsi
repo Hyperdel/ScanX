@@ -24,14 +24,25 @@ SetCompressor /SOLID lzma
 !define APP_PUBLISHER "hyperdel"
 !define APP_URL "https://github.com/hyperdel/ScanX"
 !define APP_EXE "ScanX.exe"
-; Repository root. The default is built from this script's own folder
-; (${__FILEDIR__} is packaging/windows), so it is an absolute path and does not
-; depend on the directory makensis was started from. Build scripts can override
-; it: /DROOT=C:\path\to\ScanX — the release workflow passes ROOT and SCANX_EXE
-; as absolute paths.
-!ifndef ROOT
-  !define ROOT "${__FILEDIR__}/../.."
+; Repository root. makensis starts in this script's folder (packaging/windows),
+; so by default ROOT is two levels up; build scripts can override it with
+; /DROOT=C:\path\to\ScanX or /DROOT=/home/me/ScanX (absolute; either separator
+; style). makensis is told to enter that folder (!cd), and every path below is
+; written relative to it ("./..."). The script therefore never joins ROOT with
+; a forward slash itself: on Windows that would produce mixed paths such as
+; "D:\repo/LICENSE", which Windows refuses to open ("no files found").
+!ifdef ROOT
+  ; Absolute path from /DROOT=... (the value may use either separator style).
+  !cd "${ROOT}"
+!else
+  ; makensis starts in this script's folder (packaging/windows).
+  !cd ".."
+  !cd ".."
 !endif
+!ifdef ROOT
+  !undef ROOT
+!endif
+!define ROOT "."
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ScanX"
 
 !ifndef APP_VERSION
