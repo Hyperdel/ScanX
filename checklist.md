@@ -16,7 +16,7 @@ produces.
 - [ ] All six locale catalogs have identical keys and placeholders; any new or changed English string has a
       translation (or is flagged in the pull request for a native-speaker pass).
 - [ ] README download links and asset names still match what the release workflow publishes:
-      `ScanX-Setup.exe`, `ScanX-portable.exe`, `ScanX.dmg`, `ScanX-x86_64.AppImage`,
+      `ScanX-Setup.exe`, `ScanX-portable.exe`, `ScanX-x86_64.AppImage`,
       `ScanX-linux-x86_64.tar.gz`, `SHA256SUMS.txt`.
 - [ ] `python/scanx_launcher.py`, `python/scanx.py` and `python/ScanX.pyw` compile
       (`python3 -m py_compile python/scanx_launcher.py python/scanx.py python/ScanX.pyw`).
@@ -31,18 +31,17 @@ produces.
 - [ ] `version` job resolved the expected version, numeric version and pre-release flag.
 - [ ] `windows` job: `scanx.exe --check-locales` and `--version` smoke tests passed; `makensis` built
       `dist\ScanX-Setup.exe`; `ScanX-portable.exe` staged.
-- [ ] `macos` job: universal binary reported both `arm64` and `x86_64`; `ScanX.dmg` built.
 - [ ] `linux` job: AppImage smoke test (`--appimage-extract-and-run --check-locales`) passed; tarball built.
 - [ ] `publish` job: the GitHub Release exists for the tag, is not a draft, has generated release notes and
-      carries the six assets (`ScanX-Setup.exe`, `ScanX-portable.exe`, `ScanX.dmg`,
+      carries the five assets (`ScanX-Setup.exe`, `ScanX-portable.exe`,
       `ScanX-x86_64.AppImage`, `ScanX-linux-x86_64.tar.gz`, `SHA256SUMS.txt`).
 
 ## 3. Verify the published release by hand
 
 - [ ] `https://github.com/hyperdel/ScanX/releases/latest` opens the new release.
 - [ ] The README download buttons resolve (they point at `releases/latest/download/<asset>`).
-- [ ] `SHA256SUMS.txt` matches the downloaded files (`certutil -hashfile` / `shasum -a 256` /
-      `sha256sum`).
+- [ ] `SHA256SUMS.txt` matches the downloaded files (`certutil -hashfile` on Windows, `sha256sum` on
+      Linux).
 - [ ] **Windows:** run `ScanX-Setup.exe` on a clean Windows 10/11 machine or VM.
   - [ ] SmartScreen: *More info → Run anyway* works; installer completes without administrator rights.
   - [ ] Start Menu and desktop shortcuts exist and show the ScanX icon; `ScanX.exe` shows the icon in
@@ -53,8 +52,6 @@ produces.
   - [ ] A test download (a page you are allowed to download) completes as CBZ and opens in the reader.
   - [ ] Uninstall removes the program, shortcuts and Start Menu entries.
 - [ ] **Windows portable:** `ScanX-portable.exe` opens the window on double-click.
-- [ ] **macOS:** open `ScanX.dmg`, drag to *Applications*, right-click → Open; the Dock icon is the ScanX
-      icon; a download works; `/Applications/ScanX.app/Contents/MacOS/ScanX --help` prints.
 - [ ] **Linux:** `chmod +x ScanX-x86_64.AppImage`, double-click or run it; the window and menu icon are
       correct; a download works; `--appimage-extract-and-run --help` prints. From the tarball:
       `./install.sh` creates `~/.local/bin/ScanX` and a menu entry.

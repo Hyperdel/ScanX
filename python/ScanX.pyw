@@ -14,7 +14,7 @@ file, in a local build, in the standard install locations and on PATH (or uses
 the ``SCANX_BIN`` environment variable), then launches it. If ScanX is not
 installed, a message box explains where to get it.
 
-On macOS and Linux the same file works with ``python3 ScanX.pyw``.
+On Linux the same file works with ``python3 ScanX.pyw``.
 """
 
 from scanx_launcher import main

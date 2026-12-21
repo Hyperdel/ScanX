@@ -1,6 +1,6 @@
 # Building ScanX
 
-End users do not need anything from this page: download `ScanX-Setup.exe` (Windows), `ScanX.dmg` (macOS)
+End users do not need anything from this page: download `ScanX-Setup.exe` (Windows)
 or `ScanX-x86_64.AppImage` (Linux) from the
 [latest release](https://github.com/hyperdel/ScanX/releases/latest). This document is for developers who
 want to compile ScanX, build an installer locally, or understand how releases are produced.
@@ -15,7 +15,6 @@ want to compile ScanX, build an installer locally, or understand how releases ar
     `rc.exe`, which `build.rs` uses to embed `assets/brand/scanx.ico` and the version information into
     `ScanX.exe`. With the GNU toolchain, `windres` is used instead. If neither is found, the build prints a
     warning and still succeeds (the window icon is loaded at runtime either way).
-  - **macOS:** the Xcode Command Line Tools (`xcode-select --install`).
   - **Linux:** `build-essential` and `pkg-config`; the window itself needs a desktop with OpenGL (X11 or
     Wayland). On Debian/Ubuntu: `sudo apt install build-essential pkg-config libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxkbcommon-dev libgl1-mesa-dev`.
     These libraries are only needed to *compile*; the released binary loads the system's own copies.
@@ -70,12 +69,12 @@ mkdir dist
 makensis /DAPP_VERSION=1.0.0 /DAPP_VERSION_4=1.0.0.0 packaging\windows\ScanX.nsi
 ```
 
-Result: `dist\ScanX-Setup.exe`. NSIS (`makensis`) runs on Windows, Linux and macOS, so the same
+Result: `dist\ScanX-Setup.exe`. NSIS (`makensis`) runs on Windows and Linux, so the same
 [`packaging/windows/ScanX.nsi`](packaging/windows/ScanX.nsi) also builds the installer on a Linux machine
 from a cross-compiled executable — pass the full paths in the native style of that machine,
-`-DROOT="$PWD" -DSCANX_EXE="$PWD/target/x86_64-pc-windows-gnu/release/scanx.exe"` on Linux/macOS,
+`-DROOT="$PWD" -DSCANX_EXE="$PWD/target/x86_64-pc-windows-gnu/release/scanx.exe"` on Linux,
 `-DROOT=D:\src\ScanX` on Windows (see [packaging/README.md](packaging/README.md)). The script itself uses
-the separator of the system makensis runs on (`\` on Windows, `/` elsewhere), because Windows NSIS rejects
+the separator of the system makensis runs on (`\` on Windows, `/` on Linux), because Windows NSIS rejects
 paths that mix the two. The script:
 
 - installs `scanx.exe` as `ScanX.exe` in `%LOCALAPPDATA%\Programs\ScanX`; the install is per-user and needs
@@ -88,32 +87,6 @@ paths that mix the two. The script:
 - uses the ScanX icon for the wizard and the uninstaller, solid LZMA compression, Unicode, DPI-aware.
 
 The workflow also copies the bare executable to `dist\ScanX-portable.exe`.
-
-### macOS — `ScanX.dmg`
-
-```bash
-cargo build --release
-bash packaging/macos/build-dmg.sh 1.0.0
-```
-
-Result: `dist/ScanX.app` and `dist/ScanX.dmg` (the DMG contains `ScanX.app`, an `Applications` shortcut and
-`LICENSE.txt`). `build-dmg.sh` fills [packaging/macos/Info.plist](packaging/macos/Info.plist) with the
-version, copies `assets/brand/scanx.icns` into `Contents/Resources/AppIcon.icns` and ad-hoc signs the
-bundle (`codesign --force --deep --sign -`).
-
-The workflow builds a **universal** binary so one DMG runs on Apple Silicon and Intel:
-
-```bash
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-cargo build --release --target aarch64-apple-darwin
-cargo build --release --target x86_64-apple-darwin
-lipo -create -output target/release/scanx \
-  target/aarch64-apple-darwin/release/scanx target/x86_64-apple-darwin/release/scanx
-SCANX_BIN=target/release/scanx packaging/macos/build-dmg.sh 1.0.0
-```
-
-The bundle is not notarized (that needs an Apple Developer ID): on first launch, right-click → **Open**.
-The command line is available as `/Applications/ScanX.app/Contents/MacOS/ScanX --help`.
 
 ### Linux — `ScanX-x86_64.AppImage` and `ScanX-linux-x86_64.tar.gz`
 
@@ -147,10 +120,9 @@ The workflow runs this job on `ubuntu-22.04`, so the Linux binaries need glibc 2
      `x.y.z` for the Windows version resource;
    - `windows` builds `scanx.exe` (MSVC), smoke-tests `--check-locales` and `--version`, runs `makensis` on
      `packaging\windows\ScanX.nsi` and stages `ScanX-Setup.exe` and `ScanX-portable.exe`;
-   - `macos` builds the universal binary, runs `build-dmg.sh` and produces `ScanX.dmg`;
    - `linux` builds the release binary, runs `build-appimage.sh` and smoke-tests the AppImage;
    - `publish` downloads all artifacts, writes `SHA256SUMS.txt`, and creates or updates the GitHub Release
-     for the tag with generated release notes and the six assets.
+     for the tag with generated release notes and the five assets.
 
    Versions containing a hyphen (`v1.1.0-rc.1`) are marked as pre-releases.
 4. The release can also be started by hand: **Actions → Release → Run workflow** (optionally type a version
@@ -158,13 +130,13 @@ The workflow runs this job on `ubuntu-22.04`, so the Linux binaries need glibc 2
 
 CI (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request: `cargo fmt --check`,
 `cargo clippy --all-targets` (non-fatal), `cargo build`, `cargo test`, `--check-locales` and the Python
-launchers, on Linux, Windows and macOS.
+launchers, on Linux and Windows.
 
 ### Things that can only be verified on the target OS
 
-Building on Linux cannot exercise the Windows-only code paths (`src/win.rs`, `build.rs` with `rc.exe`) or
-`hdiutil`/`codesign`. Before tagging a release, let the workflow run (or use *Run workflow* with *draft*
-ticked) and check the produced assets; [checklist.md](checklist.md) lists the manual checks.
+Building on Linux cannot exercise the Windows-only code paths (`src/win.rs`, `build.rs` with `rc.exe`).
+Before tagging a release, let the workflow run (or use *Run workflow* with *draft* ticked) and check the
+produced assets; [checklist.md](checklist.md) lists the manual checks.
 
 ## Clean source archive
 
@@ -181,5 +153,5 @@ included. The script prints the file count, size and SHA-256.
 | `error: rustc 1.87 is not supported by …` | Update Rust: `rustup update stable` (1.88+ required). |
 | Linux: `error while loading shared libraries: libGL.so.1` | Install your distribution's OpenGL/Mesa runtime (`libgl1`, `mesa-libGL`). |
 | AppImage does not start | `chmod +x`, install FUSE 2, or run `./ScanX-x86_64.AppImage --appimage-extract-and-run`. |
-| SmartScreen / Gatekeeper warning | Expected for unsigned builds; see the notes in the README. |
+| SmartScreen warning | Expected for the unsigned Windows installer; see the notes in the README. |
 | `cmd.exe` returns before the download ends | GUI-subsystem executable; use `start /wait ScanX.exe …` (see above). |

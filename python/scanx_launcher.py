@@ -58,10 +58,6 @@ def _candidates():
         for name in names:
             yield root / "target" / profile / name
 
-    # macOS application bundles.
-    yield Path("/Applications/ScanX.app/Contents/MacOS/ScanX")
-    yield Path.home() / "Applications/ScanX.app/Contents/MacOS/ScanX"
-
     # Linux install locations (and an AppImage sitting next to the launcher or
     # in ~/Applications).
     for base in (here, root, Path.home() / "Applications", Path.home() / "Downloads"):

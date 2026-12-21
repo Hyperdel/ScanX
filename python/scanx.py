@@ -9,7 +9,7 @@ work the same way:
     python scanx.py https://example.com/series/chapter-1 --cbz
     python scanx.py --lang ja --help
 
-ScanX must be installed (ScanX-Setup.exe, ScanX.dmg, the AppImage), built from
+ScanX must be installed (ScanX-Setup.exe or the AppImage), built from
 source, or pointed to by the SCANX_BIN environment variable.
 """
 

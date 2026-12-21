@@ -17,10 +17,9 @@ over to it.
 1. `SCANX_BIN` environment variable, if set (full path to the executable).
 2. Beside the launcher, one folder up, and in `dist/`.
 3. A local Cargo build: `target/release/` then `target/debug/`.
-4. The macOS app bundle (`/Applications/ScanX.app/Contents/MacOS/ScanX`, `~/Applications/…`).
-5. An AppImage in the launcher's folder, `~/Applications` or `~/Downloads`.
-6. The Windows installer location (`%LOCALAPPDATA%\Programs\ScanX\ScanX.exe`, `%ProgramFiles%\ScanX\ScanX.exe`).
-7. `ScanX` / `scanx` on `PATH`.
+4. An AppImage in the launcher's folder, `~/Applications` or `~/Downloads`.
+5. The Windows installer location (`%LOCALAPPDATA%\Programs\ScanX\ScanX.exe`, `%ProgramFiles%\ScanX\ScanX.exe`).
+6. `ScanX` / `scanx` on `PATH`.
 
 ## Typical use
 
@@ -34,8 +33,7 @@ over to it.
   pyinstaller --noconsole --onefile --name ScanX --icon ..\assets\brand\scanx.ico ScanX.pyw
   ```
 
-  (On macOS use `--icon ../assets/brand/scanx.icns`.) The result still needs ScanX installed,
-  or `ScanX.exe` placed next to it.
+  The result still needs ScanX installed, or `ScanX.exe` placed next to it.
 
 ## Requirements
 

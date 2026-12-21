@@ -15,12 +15,11 @@
   <a href="https://github.com/hyperdel/ScanX/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/hyperdel/ScanX/ci.yml?style=flat-square&label=ci"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/hyperdel/ScanX?style=flat-square&color=171923"></a>
   <a href="Cargo.toml"><img alt="Rust 1.88+" src="https://img.shields.io/badge/rust-1.88%2B-171923?style=flat-square&logo=rust&logoColor=white"></a>
-  <img alt="Platforms: Windows, macOS, Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-171923?style=flat-square">
+  <img alt="Platforms: Windows, Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-171923?style=flat-square">
 </p>
 
 <p align="center">
   <a href="https://github.com/hyperdel/ScanX/releases/latest/download/ScanX-Setup.exe"><img alt="Download for Windows — ScanX-Setup.exe" src="https://img.shields.io/badge/Download-Windows%20installer-4285F4?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/hyperdel/ScanX/releases/latest/download/ScanX.dmg"><img alt="Download for macOS — ScanX.dmg" src="https://img.shields.io/badge/Download-macOS%20DMG-171923?style=for-the-badge&logo=apple&logoColor=white"></a>
   <a href="https://github.com/hyperdel/ScanX/releases/latest/download/ScanX-x86_64.AppImage"><img alt="Download for Linux — ScanX-x86_64.AppImage" src="https://img.shields.io/badge/Download-Linux%20AppImage-00D2FF?style=for-the-badge&logo=linux&logoColor=171923"></a>
 </p>
 
@@ -41,16 +40,14 @@ any developer tool** — download a file, double-click it, and the ScanX window 
 | --- | --- | --- |
 | Windows 10/11 (x64) | [`ScanX-Setup.exe`](https://github.com/hyperdel/ScanX/releases/latest/download/ScanX-Setup.exe) | **Recommended.** Run the installer: it installs ScanX per-user (no administrator rights needed), adds Start Menu and desktop shortcuts, an uninstaller and the ScanX icon. |
 | Windows (portable) | [`ScanX-portable.exe`](https://github.com/hyperdel/ScanX/releases/latest/download/ScanX-portable.exe) | No installer: download and double-click. |
-| macOS 11+ (Apple Silicon + Intel) | [`ScanX.dmg`](https://github.com/hyperdel/ScanX/releases/latest/download/ScanX.dmg) | Open the DMG, drag **ScanX** into *Applications*, then right-click → **Open** the first time. |
 | Linux (x86_64) | [`ScanX-x86_64.AppImage`](https://github.com/hyperdel/ScanX/releases/latest/download/ScanX-x86_64.AppImage) | `chmod +x ScanX-x86_64.AppImage`, then double-click it or run it. Needs FUSE (on Ubuntu 24.04: `sudo apt install libfuse2t64`). |
 | Linux (x86_64, no FUSE) | [`ScanX-linux-x86_64.tar.gz`](https://github.com/hyperdel/ScanX/releases/latest/download/ScanX-linux-x86_64.tar.gz) | Extract, then run `./install.sh` — a per-user install to `~/.local` with a menu entry. |
-| Checksums | [`SHA256SUMS.txt`](https://github.com/hyperdel/ScanX/releases/latest/download/SHA256SUMS.txt) | `certutil -hashfile ScanX-Setup.exe SHA256` (Windows), `shasum -a 256 ScanX.dmg` (macOS), `sha256sum …` (Linux). |
+| Checksums | [`SHA256SUMS.txt`](https://github.com/hyperdel/ScanX/releases/latest/download/SHA256SUMS.txt) | `certutil -hashfile ScanX-Setup.exe SHA256` (Windows), `sha256sum …` (Linux). |
 
 > [!NOTE]
 > **First launch on Windows:** the installer is not code-signed, so SmartScreen may show *"Windows protected
-> your PC"* — choose **More info → Run anyway**. On macOS the app is ad-hoc signed but not notarized; use
-> right-click → **Open** once. On Linux, make the AppImage executable in its properties if your file manager
-> does not offer it directly.
+> your PC"* — choose **More info → Run anyway**. On Linux, make the AppImage executable in its properties if
+> your file manager does not offer it directly.
 
 <details>
 <summary><strong>Prefer the command line, or building from source?</strong></summary>
@@ -66,8 +63,6 @@ ScanX.exe --lang ja --help
 ```
 
 ```bash
-# macOS: the binary inside the app bundle
-/Applications/ScanX.app/Contents/MacOS/ScanX --help
 # Linux AppImage
 ./ScanX-x86_64.AppImage --help
 ```
@@ -205,13 +200,12 @@ and **RTL manga (right to left)**.
 ```text
 .
 ├── .github/workflows/
-│   ├── ci.yml                  format, clippy, build and tests on Linux, Windows, macOS
+│   ├── ci.yml                  format, clippy, build and tests on Linux and Windows
 │   └── release.yml             builds installers on a v* tag and publishes the GitHub Release
-├── assets/brand/               scanx-lockup.png, scanx-icon.png, scanx.ico, scanx.icns (+ README)
+├── assets/brand/               scanx-lockup.png, scanx-icon.png, scanx.ico (+ README)
 ├── locales/                    en (source of truth), fr, es, de, ar, ja — 252 identical keys each
 ├── packaging/
 │   ├── windows/ScanX.nsi       NSIS installer script → dist/ScanX-Setup.exe
-│   ├── macos/                  Info.plist template + build-dmg.sh → dist/ScanX.dmg
 │   ├── linux/                  scanx.desktop, install.sh, build-appimage.sh → AppImage + tarball
 │   └── README.md               how packaging works, per platform
 ├── python/
@@ -249,8 +243,8 @@ The interface colors come from the logo palette:
 
 The E-Ink Paper and E-Ink Night profiles remain strictly grayscale so e-reader output is not tinted.
 The window loads `assets/brand/scanx-icon.png` as its window and taskbar icon at startup; `build.rs` embeds
-`assets/brand/scanx.ico` and the version information into `ScanX.exe`; the macOS bundle uses
-`assets/brand/scanx.icns`. See [assets/brand/README.md](assets/brand/README.md) for the full list.
+`assets/brand/scanx.ico` and the version information into `ScanX.exe`. See
+[assets/brand/README.md](assets/brand/README.md) for the full list.
 
 ## Contributing · Security · License
 

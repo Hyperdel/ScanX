@@ -8,8 +8,7 @@ pushed (or when the workflow is started by hand); the scripts can also be run lo
 
 | Platform | Files | Output (in `dist/`) | Runs on |
 | --- | --- | --- | --- |
-| Windows | `windows/ScanX.nsi` | `ScanX-Setup.exe` (installer), `ScanX-portable.exe` (staged by the workflow) | Anything with NSIS 3.08+ (`makensis`): Windows, Linux, macOS |
-| macOS | `macos/Info.plist`, `macos/build-dmg.sh` | `ScanX.app`, `ScanX.dmg` | macOS (`codesign`, `hdiutil`) |
+| Windows | `windows/ScanX.nsi` | `ScanX-Setup.exe` (installer), `ScanX-portable.exe` (staged by the workflow) | Anything with NSIS 3.08+ (`makensis`): Windows, Linux |
 | Linux | `linux/build-appimage.sh`, `linux/scanx.desktop`, `linux/install.sh` | `ScanX-x86_64.AppImage`, `ScanX-linux-x86_64.tar.gz` | Linux (`appimagetool`, `curl`, `tar`) |
 
 `dist/` is listed in `.gitignore` and is never committed or included in `ScanX.zip`.
@@ -22,8 +21,8 @@ mkdir dist
 makensis /DAPP_VERSION=1.0.0 /DAPP_VERSION_4=1.0.0.0 packaging\windows\ScanX.nsi
 ```
 
-On Linux or macOS the same script works (NSIS for Linux/Mac is a normal package, `apt install nsis` on
-Debian/Ubuntu); point it at the cross-compiled executable if it is not in `target/release`:
+On Linux the same script works (NSIS for Linux is a normal package, `apt install nsis` on Debian/Ubuntu);
+point it at the cross-compiled executable if it is not in `target/release`:
 
 ```bash
 cargo build --release --target x86_64-pc-windows-gnu --bin scanx
@@ -39,9 +38,9 @@ Both `/DNAME=VALUE` and `-DNAME=VALUE` are accepted. On Windows you can also sim
 `cargo build --release`, put `scanx.exe` in `target\release\` and omit both overrides.
 
 **Path style matters to NSIS.** The script picks the separator of the machine makensis runs on
-(`\` on Windows, `/` on Linux and macOS — NSIS defines `NSIS_WIN32_MAKENSIS` only on Windows) and uses it
+(`\` on Windows, `/` on Linux — NSIS defines `NSIS_WIN32_MAKENSIS` only on Windows) and uses it
 for every path it builds. Any path you pass yourself (`-DROOT`, `-DSCANX_EXE`) must use that same native
-style: `-DROOT=D:\src\ScanX` on Windows, `-DROOT="$PWD"` on Linux/macOS. Mixed or foreign separators make
+style: `-DROOT=D:\src\ScanX` on Windows, `-DROOT="$PWD"` on Linux. Mixed or foreign separators make
 NSIS report `no files found` (Windows) — e.g. `D:\repo/LICENSE` or `./LICENSE`. The release workflow passes
 `D:\...` on Windows and `$GITHUB_WORKSPACE` on Linux, so each build uses its native style.
 
@@ -68,22 +67,6 @@ What `ScanX.nsi` does:
 - Solid LZMA compression, Unicode (`Unicode true`), DPI-aware wizard.
 
 The installer is not code-signed; see the README for the SmartScreen note.
-
-## macOS — app bundle and DMG
-
-```bash
-packaging/macos/build-dmg.sh 1.0.0            # uses target/release/scanx
-SCANX_BIN=/path/to/scanx packaging/macos/build-dmg.sh 1.0.0
-```
-
-`build-dmg.sh` creates `dist/ScanX.app` (`Contents/MacOS/ScanX`, `Contents/Resources/AppIcon.icns` from
-`assets/brand/scanx.icns`, `Contents/Info.plist` generated from `Info.plist` with `@VERSION@`,
-`@BUILD_VERSION@`, `@EXECUTABLE@` and `@ICON@` replaced) and ad-hoc signs it. `dist/ScanX.dmg` contains the
-app, a link to `/Applications` and `LICENSE.txt`.
-
-The release workflow builds a universal binary first (`cargo build` for `aarch64-apple-darwin` and
-`x86_64-apple-darwin`, combined with `lipo`) so a single DMG runs on Apple Silicon and Intel Macs (macOS 11
-or newer). The app is not notarized: first launch needs right-click → *Open*.
 
 ## Linux — AppImage and tarball
 
@@ -118,10 +101,9 @@ Release for the tag:
 | --- | --- |
 | `ScanX-Setup.exe` | `windows` job → `makensis /DAPP_VERSION=… /DAPP_VERSION_4=… packaging\windows\ScanX.nsi` |
 | `ScanX-portable.exe` | `windows` job → copy of `target\release\scanx.exe` |
-| `ScanX.dmg` | `macos` job → `packaging/macos/build-dmg.sh` |
 | `ScanX-x86_64.AppImage` | `linux` job → `packaging/linux/build-appimage.sh` |
 | `ScanX-linux-x86_64.tar.gz` | `linux` job → `packaging/linux/build-appimage.sh` |
-| `SHA256SUMS.txt` | `publish` job → `sha256sum` of the five files above |
+| `SHA256SUMS.txt` | `publish` job → `sha256sum` of the four files above |
 
 The README buttons and the "Download and install" table link to
 `https://github.com/hyperdel/ScanX/releases/latest/download/<asset>`, so keep these names stable.

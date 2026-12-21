@@ -49,8 +49,8 @@ anonymous. Please give us a reasonable window to ship a fix before publishing de
 
 - Copyright, website terms of service or the legality of downloading specific content. ScanX does not
   bypass paywalls, logins or DRM, and reports about sites that block it are not security issues.
-- "Warnings" that the Windows installer or macOS app is unsigned or not notarized — this is documented in
-  the README, and the checksums in the release let you verify what you downloaded.
+- "Warnings" that the Windows installer is unsigned — this is documented in the README, and the checksums
+  in the release let you verify what you downloaded.
 - Vulnerabilities in third-party sites, browsers, or e-readers that ScanX talks to or produces files for,
   unless ScanX's own handling is at fault.
 - Findings that require an attacker to already control your machine or your ScanX installation folder.
@@ -59,7 +59,6 @@ anonymous. Please give us a reasonable window to ship a fix before publishing de
 
 - Download ScanX only from the [official releases](https://github.com/hyperdel/ScanX/releases) and compare
   the SHA-256 of the file with `SHA256SUMS.txt` from the same release:
-  `certutil -hashfile ScanX-Setup.exe SHA256` (Windows), `shasum -a 256 ScanX.dmg` (macOS),
-  `sha256sum ScanX-x86_64.AppImage` (Linux).
+  `certutil -hashfile ScanX-Setup.exe SHA256` (Windows), `sha256sum ScanX-x86_64.AppImage` (Linux).
 - Only download content you have the right to save.
 - ScanX has no telemetry and sends no data anywhere except the page and image URLs you give it.

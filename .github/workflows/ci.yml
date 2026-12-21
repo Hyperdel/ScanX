@@ -2,7 +2,7 @@ name: CI
 
 # Runs on every push to main and on every pull request:
 #   * format check (rustfmt) and lint (clippy, warnings are reported but do not fail)
-#   * debug build + unit tests on Linux, Windows and macOS
+#   * debug build + unit tests on Linux and Windows
 #     (the tests include a headless egui sweep over English, Arabic and Japanese)
 #   * locale catalog validation (--check-locales)
 #   * the Python launchers, exercised against the debug binary
@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

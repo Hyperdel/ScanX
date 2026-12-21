@@ -8,9 +8,9 @@
 ; Input:  target/release/scanx.exe — override with /DSCANX_EXE=<path to scanx.exe>
 ;         (for example the cross-compiled target/x86_64-pc-windows-gnu/release/scanx.exe).
 ;
-; NSIS runs on Windows, Linux and macOS, so the same script produces the installer
-; everywhere, including on a Linux build machine. Relative paths resolve from this
-; file's folder.
+; NSIS runs on Windows and Linux, so the same script produces the installer on a
+; Windows build machine or on a Linux build machine. Relative paths resolve from
+; this file's folder.
 
 Unicode true
 ManifestDPIAware true
@@ -39,7 +39,7 @@ SetCompressor /SOLID lzma
 ; makensis always starts compiling in the script's folder (packaging/windows),
 ; whatever directory it was launched from. Build scripts may override it with
 ; an absolute path in the native style: /DROOT=C:\path\to\ScanX on Windows,
-; /DROOT=/home/me/ScanX on Linux/macOS.
+; /DROOT=/home/me/ScanX on Linux.
 !ifndef ROOT
   !define ROOT "..${SEP}.."
 !endif

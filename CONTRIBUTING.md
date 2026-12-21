@@ -85,21 +85,20 @@ you add interactive areas. Remember `gui::fill_width(ui)`.
 
 ### Changing packaging or the release workflow
 
-- NSIS script: `packaging/windows/ScanX.nsi` (needs `makensis` 3.08+; available for Windows, Linux and macOS,
-  so it can be tested locally on any platform — see [packaging/README.md](packaging/README.md)).
-- macOS: `packaging/macos/Info.plist` and `packaging/macos/build-dmg.sh` (run on macOS).
+- NSIS script: `packaging/windows/ScanX.nsi` (needs `makensis` 3.08+; available for Windows and Linux,
+  so it can be tested locally on either platform — see [packaging/README.md](packaging/README.md)).
 - Linux: `packaging/linux/build-appimage.sh`, `scanx.desktop`, `install.sh` (can be run on Linux after
   `cargo build --release`).
 - Release pipeline: `.github/workflows/release.yml`. Keep the asset names stable — the README download
-  buttons link to `ScanX-Setup.exe`, `ScanX.dmg`, `ScanX-x86_64.AppImage`, `ScanX-portable.exe`,
+  buttons link to `ScanX-Setup.exe`, `ScanX-x86_64.AppImage`, `ScanX-portable.exe`,
   `ScanX-linux-x86_64.tar.gz` and `SHA256SUMS.txt` under `releases/latest/download/`.
 - Test workflow changes with **Actions → Release → Run workflow** with *draft* ticked before tagging.
 
 ### Artwork
 
-`assets/brand/` holds `scanx-lockup.png` (556×191), `scanx-icon.png` (512×512 RGBA, used by the window),
-`scanx.ico` (16–256 px) and `scanx.icns` (16–512 px). Keep the three icon files in sync when the icon
-changes, and update [assets/brand/README.md](assets/brand/README.md) if files are added.
+`assets/brand/` holds `scanx-lockup.png` (556×191), `scanx-icon.png` (512×512 RGBA, used by the window)
+and `scanx.ico` (16–256 px). Keep the icon files in sync when the icon changes, and update
+[assets/brand/README.md](assets/brand/README.md) if files are added.
 
 ## Pull requests
 
