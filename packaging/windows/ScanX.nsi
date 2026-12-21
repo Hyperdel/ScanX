@@ -46,11 +46,11 @@ SetCompressor /SOLID lzma
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ScanX"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "1.0.0"
+  !define APP_VERSION "1.2.0"
 !endif
 ; Four-part numeric version for the installer's version resource (X.X.X.X).
 !ifndef APP_VERSION_4
-  !define APP_VERSION_4 "1.0.0.0"
+  !define APP_VERSION_4 "1.2.0.0"
 !endif
 !ifndef SCANX_EXE
   !define SCANX_EXE "${ROOT}${SEP}target${SEP}release${SEP}scanx.exe"

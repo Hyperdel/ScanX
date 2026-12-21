@@ -16,7 +16,9 @@ mod gui;
 mod html;
 mod i18n;
 mod pdf;
+mod settings;
 mod themes;
+mod update;
 #[cfg(windows)]
 mod win;
 

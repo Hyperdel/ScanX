@@ -8,6 +8,7 @@
 mod fonts;
 mod form;
 mod reader;
+mod widgets;
 
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -18,13 +19,72 @@ use eframe::egui::{
 };
 
 use crate::core::{Control, DownloadOptions, Events};
-use crate::i18n::{shape_display, Translator, LANGUAGES};
+use crate::i18n::{contains_arabic, shape_display, Translator, LANGUAGES};
+use crate::settings::Settings;
 use crate::themes::{theme, Theme, ThemeKey, THEME_ORDER};
+use crate::update::{self, ReleaseInfo};
 use reader::Reader;
 
 /// Translate and shape text for display (Arabic needs shaping and bidi).
 pub(crate) fn sh(text: &str) -> String {
     shape_display(text)
+}
+
+/// Draw text that may contain Arabic and is allowed to wrap.
+///
+/// egui breaks lines itself only at spaces, on the string it is given. Handing
+/// it an already reordered paragraph would wrap in visual order (so the lines
+/// of an Arabic paragraph would appear bottom-to-top). Instead the words are
+/// wrapped here in logical order first and each line is shaped and reordered
+/// on its own. Text without Arabic is drawn as one ordinary label, exactly as
+/// before.
+pub(crate) fn sh_wrap(ui: &mut Ui, text: &str, size: f32, color: Color32, max_width: f32) {
+    if !contains_arabic(text) {
+        ui.label(RichText::new(text.to_string()).size(size).color(color));
+        return;
+    }
+    let font = egui::FontId::proportional(size);
+    let limit = if max_width.is_finite() {
+        max_width.max(40.0)
+    } else {
+        240.0
+    };
+    let lines: Vec<String> = {
+        let measure = |piece: &str| -> f32 {
+            ui.fonts(|fonts| {
+                fonts
+                    .layout_no_wrap(piece.to_string(), font.clone(), Color32::PLACEHOLDER)
+                    .size()
+                    .x
+            })
+        };
+        let space = measure(" ");
+        let mut lines: Vec<String> = Vec::new();
+        for paragraph in text.split('\n') {
+            let mut current = String::new();
+            let mut width = 0.0_f32;
+            for word in paragraph.split(' ') {
+                let word_width = measure(word);
+                if current.is_empty() {
+                    current.push_str(word);
+                    width = word_width;
+                } else if width + space + word_width <= limit {
+                    current.push(' ');
+                    current.push_str(word);
+                    width += space + word_width;
+                } else {
+                    lines.push(std::mem::take(&mut current));
+                    current.push_str(word);
+                    width = word_width;
+                }
+            }
+            lines.push(current);
+        }
+        lines
+    };
+    for line in lines {
+        ui.label(RichText::new(sh(&line)).size(size).color(color));
+    }
 }
 
 /// Width for a widget that should fill the current line.
@@ -241,13 +301,18 @@ pub struct ScanxApp {
     show_exit_confirm: bool,
     allow_close: bool,
     pending_open: Option<PathBuf>,
+    update_rx: Option<Receiver<ReleaseInfo>>,
+    update: Option<ReleaseInfo>,
+    show_update: bool,
 }
 
 impl ScanxApp {
-    fn new(cc: &eframe::CreationContext<'_>, locale: &str) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, locale: &str, theme_key: ThemeKey) -> Self {
         fonts::install(&cc.egui_ctx);
         let mut app = Self::with_locale(locale);
+        app.theme_key = theme_key;
         app.apply_theme(&cc.egui_ctx);
+        app.spawn_update_check(cc.egui_ctx.clone());
         app
     }
 
@@ -284,7 +349,57 @@ impl ScanxApp {
             show_exit_confirm: false,
             allow_close: false,
             pending_open: None,
+            update_rx: None,
+            update: None,
+            show_update: false,
         }
+    }
+
+    /// Ask GitHub for the latest release on a worker thread, once the window
+    /// is up. Offline, rate-limited or slow networks simply produce nothing.
+    fn spawn_update_check(&mut self, ctx: Context) {
+        let (tx, rx) = channel();
+        self.update_rx = Some(rx);
+        std::thread::spawn(move || {
+            // Not urgent: let the window show and settle first.
+            std::thread::sleep(Duration::from_secs(3));
+            if let Some(release) = update::fetch_latest(Duration::from_secs(10)) {
+                if update::is_newer(&release.version, env!("CARGO_PKG_VERSION"))
+                    && tx.send(release).is_ok()
+                {
+                    ctx.request_repaint();
+                }
+            }
+        });
+    }
+
+    fn poll_update(&mut self) {
+        let Some(rx) = &self.update_rx else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(release) => {
+                self.update = Some(release);
+                self.show_update = true;
+                self.update_rx = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => self.update_rx = None,
+        }
+    }
+
+    /// Write the language and theme currently in use to `config.json`.
+    fn save_settings(&self) {
+        let settings = Settings {
+            language: Some(
+                self.pending_lang
+                    .clone()
+                    .unwrap_or_else(|| self.t.locale.clone()),
+            ),
+            theme: self.theme_key,
+        };
+        // Settings are a convenience: a read-only disk must never stop ScanX.
+        let _ = settings.save();
     }
 
     pub(crate) fn rtl(&self) -> bool {
@@ -372,9 +487,9 @@ impl ScanxApp {
             .iter()
             .position(|(_, key)| *key == selected)
             .unwrap_or(0);
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(sh(&self
-            .t
-            .tr("gui.window_title"))));
+        // The OS draws the title bar itself (with its own shaping and bidi),
+        // so it must receive plain logical text, never presentation forms.
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.t.tr("gui.window_title")));
     }
 
     pub(crate) fn push_log(&mut self, level: &str, message: String) {
@@ -691,17 +806,17 @@ impl ScanxApp {
                             .on_hover_text(theme_tip);
                         ui.label(RichText::new(theme_label).color(pal.muted));
                         ui.add_space(6.0);
-                        let current_lang = format!(
+                        let current_lang = sh(&format!(
                             "{} ({})",
                             crate::i18n::language_meta(&self.t.locale).native,
                             self.t.locale
-                        );
+                        ));
                         egui::ComboBox::from_id_salt("scanx_lang")
                             .selected_text(current_lang)
                             .width(150.0)
                             .show_ui(ui, |ui| {
                                 for meta in LANGUAGES.iter() {
-                                    let text = format!("{} ({})", meta.native, meta.code);
+                                    let text = sh(&format!("{} ({})", meta.native, meta.code));
                                     if ui
                                         .selectable_label(self.t.locale == meta.code, text)
                                         .clicked()
@@ -716,17 +831,24 @@ impl ScanxApp {
                     });
                 });
             });
+        let changed = chosen_theme.is_some() || chosen_lang.is_some();
         if let Some(key) = chosen_theme {
             self.theme_key = key;
         }
         if let Some(code) = chosen_lang {
             self.pending_lang = Some(code);
         }
+        // Save as soon as the user picks something (not on startup), so the
+        // choice is already on disk even if the app is closed right after.
+        if changed {
+            self.save_settings();
+        }
     }
 
     fn footer(&mut self, ctx: &Context, pal: &Theme) {
         let rtl = self.rtl();
-        let legal = self.label("banner.legal");
+        // Raw text here: sh_wrap shapes and wraps it line by line.
+        let legal = self.t.tr("banner.legal");
         let frame = egui::Frame::none()
             .fill(pal.header)
             .inner_margin(egui::Margin::symmetric(16.0, 8.0))
@@ -735,7 +857,7 @@ impl ScanxApp {
             .frame(frame)
             .show(ctx, |ui| {
                 col(ui, rtl, |ui| {
-                    ui.label(RichText::new(legal).size(11.5).color(pal.muted));
+                    sh_wrap(ui, &legal, 11.5, pal.muted, fill_width(ui));
                 });
             });
     }
@@ -773,9 +895,19 @@ impl ScanxApp {
         let cbz_tip = self.label("gui.open_cbz_title");
         row(ui, rtl, |ui| {
             ui.label(RichText::new(label).color(pal.muted));
+            // `available_width` in a row is what is left after the label; keep
+            // room for the Open button and the spacing before it.
+            let button_width = 96.0;
+            let spacing = ui.spacing().item_spacing.x;
+            let available = ui.available_width();
+            let field_width = if available.is_finite() {
+                (available - button_width - spacing).max(80.0)
+            } else {
+                240.0
+            };
             let field = egui::TextEdit::singleline(&mut self.form.cbz_path)
                 .hint_text("downloads/chapter.cbz")
-                .desired_width((fill_width(ui) - 120.0).max(80.0));
+                .desired_width(field_width);
             ui.add(field);
             let mut open = false;
             ui.scope(|ui| {
@@ -787,7 +919,7 @@ impl ScanxApp {
                 open = ui
                     .add(
                         egui::Button::new(RichText::new(open_label).strong())
-                            .min_size(egui::vec2(96.0, 28.0)),
+                            .min_size(egui::vec2(button_width, 28.0)),
                     )
                     .on_hover_text(cbz_tip)
                     .clicked();
@@ -943,30 +1075,14 @@ impl ScanxApp {
             {
                 self.reader.next(step);
             }
-            ui.radio_value(
-                &mut self.page_mode,
-                1u8,
-                RichText::new(mode_one).color(pal.text),
-            );
-            ui.radio_value(
-                &mut self.page_mode,
-                2u8,
-                RichText::new(mode_two).color(pal.text),
-            );
+            widgets::radio_value(ui, rtl, &mut self.page_mode, 1u8, mode_one, pal.text);
+            widgets::radio_value(ui, rtl, &mut self.page_mode, 2u8, mode_two, pal.text);
         });
         // Reading direction: LTR for comics, graphic novels and BD; RTL for manga.
         row(ui, rtl, |ui| {
             ui.label(RichText::new(reading_mode).color(pal.muted));
-            ui.radio_value(
-                &mut self.manga,
-                false,
-                RichText::new(reading_ltr).color(pal.text),
-            );
-            ui.radio_value(
-                &mut self.manga,
-                true,
-                RichText::new(reading_rtl).color(pal.text),
-            );
+            widgets::radio_value(ui, rtl, &mut self.manga, false, reading_ltr, pal.text);
+            widgets::radio_value(ui, rtl, &mut self.manga, true, reading_rtl, pal.text);
         });
         if !title.is_empty() {
             ui.label(RichText::new(sh(&title)).size(11.5).color(pal.muted));
@@ -1047,9 +1163,7 @@ impl ScanxApp {
                                         _ => pal.info,
                                     };
                                     col(ui, rtl, |ui| {
-                                        ui.label(
-                                            RichText::new(sh(message)).size(12.5).color(color),
-                                        );
+                                        sh_wrap(ui, message, 12.5, color, fill_width(ui));
                                     });
                                 }
                             });
@@ -1223,6 +1337,80 @@ impl ScanxApp {
         }
     }
 
+    /// "Update available" window: version, release notes and a link.
+    /// Nothing is downloaded or replaced automatically.
+    fn update_window(&mut self, ctx: &Context, pal: &Theme) {
+        if !self.show_update {
+            return;
+        }
+        let Some(release) = self.update.clone() else {
+            return;
+        };
+        let rtl = self.rtl();
+        let title = self.label("update.available_title");
+        let text = self.label_with(
+            "update.available_text",
+            &[
+                ("version", release.version.clone()),
+                ("current", env!("CARGO_PKG_VERSION").to_string()),
+            ],
+        );
+        let notes_heading = self.label("update.notes");
+        let no_notes = self.label("update.no_notes");
+        let open_label = self.label("update.open_release");
+        let later_label = self.label("update.later");
+        let mut open = false;
+        let mut close = false;
+        egui::Window::new(title)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+            .frame(egui::Frame::window(&ctx.style()).fill(pal.surface))
+            .show(ctx, |ui| {
+                ui.set_max_width(440.0);
+                col(ui, rtl, |ui| {
+                    sh_wrap(ui, &text, 14.0, pal.text, 420.0);
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(notes_heading).strong().color(pal.text));
+                    egui::ScrollArea::vertical()
+                        .id_salt("scanx_update_notes")
+                        .max_height(220.0)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            if release.notes.trim().is_empty() {
+                                ui.label(
+                                    RichText::new(no_notes.clone()).size(13.0).color(pal.muted),
+                                );
+                            } else {
+                                // Shown as plain text: no Markdown renderer in egui.
+                                sh_wrap(ui, &release.notes, 13.0, pal.muted, 420.0);
+                            }
+                        });
+                    ui.add_space(8.0);
+                    row(ui, rtl, |ui| {
+                        if ui.button(later_label.clone()).clicked() {
+                            close = true;
+                        }
+                        if ui
+                            .button(RichText::new(open_label.clone()).strong())
+                            .clicked()
+                        {
+                            open = true;
+                        }
+                    });
+                });
+            });
+        if open {
+            // Only the release page is opened; the browser handles the rest.
+            let _ = update::open_url(&release.url);
+            close = true;
+        }
+        if close {
+            self.show_update = false;
+            self.update = None;
+        }
+    }
+
     fn drop_overlay(&self, ctx: &Context, pal: &Theme) {
         let hovering = ctx.input(|input| !input.raw.hovered_files.is_empty());
         if !hovering {
@@ -1277,6 +1465,7 @@ impl ScanxApp {
             self.open_cbz_path(path);
         }
         self.poll_events(ctx);
+        self.poll_update();
 
         // Ask before closing the window while a download is running.
         if ctx.input(|input| input.viewport().close_requested()) {
@@ -1294,6 +1483,7 @@ impl ScanxApp {
         self.controls_panel(ctx, &palette);
         self.picker_window(ctx, &palette);
         self.exit_confirm(ctx, &palette);
+        self.update_window(ctx, &palette);
         self.drop_overlay(ctx, &palette);
     }
 }
@@ -1312,9 +1502,16 @@ pub(crate) fn window_icon() -> Option<std::sync::Arc<egui::IconData>> {
 
 /// Open the ScanX window. Returns the process exit code.
 pub fn launch(locale: Option<String>) -> i32 {
-    let code = locale.unwrap_or_else(crate::i18n::detect_locale);
+    // Load the saved language and theme before the window is built; an explicit
+    // locale argument still wins for this session.
+    let saved = Settings::load();
+    let code = locale
+        .or(saved.language)
+        .unwrap_or_else(crate::i18n::detect_locale);
+    let theme_key = saved.theme;
     let t = Translator::new(&code);
-    let title = sh(&t.tr("gui.window_title"));
+    // Plain logical Unicode: the OS draws and shapes its own title bar.
+    let title = t.tr("gui.window_title");
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(title.clone())
         .with_inner_size([1220.0, 820.0])
@@ -1331,7 +1528,7 @@ pub fn launch(locale: Option<String>) -> i32 {
     let result = eframe::run_native(
         &title,
         options,
-        Box::new(move |cc| Ok(Box::new(ScanxApp::new(cc, &start_locale)))),
+        Box::new(move |cc| Ok(Box::new(ScanxApp::new(cc, &start_locale, theme_key)))),
     );
     match result {
         Ok(()) => 0,

@@ -260,5 +260,12 @@
   "error.rotation_format": "الصيغة {ext} غير مدعومة للتدوير.",
   "error.unsupported_format": "صيغة الإخراج \"{fmt}\" غير مدعومة (المدعوم: cbz, pdf).",
   "error.render_missing": "يتطلب عرض المتصفح وجود Chrome أو Chromium. ثبّت Google Chrome أو Chromium وتأكد من أن google-chrome أو chromium أو chrome موجود في PATH.",
-  "error.unexpected": "خطأ غير متوقع: {error}"
+  "error.unexpected": "خطأ غير متوقع: {error}",
+
+  "update.available_title": "يتوفر تحديث",
+  "update.available_text": "يتوفر ScanX {version}. أنت تستخدم الإصدار {current}.",
+  "update.notes": "الجديد في هذا الإصدار",
+  "update.no_notes": "ملاحظات الإصدار موجودة على صفحة الإصدار في GitHub.",
+  "update.open_release": "فتح صفحة الإصدار",
+  "update.later": "لاحقًا"
 }

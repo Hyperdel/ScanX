@@ -260,5 +260,12 @@
   "error.rotation_format": "El formato {ext} no se admite para la rotación.",
   "error.unsupported_format": "Formato de salida no admitido: \"{fmt}\" (admitidos: cbz, pdf).",
   "error.render_missing": "El renderizado de navegador necesita Chrome o Chromium. Instala Google Chrome o Chromium y asegúrate de que google-chrome, chromium o chrome estén en tu PATH.",
-  "error.unexpected": "Error inesperado: {error}"
+  "error.unexpected": "Error inesperado: {error}",
+
+  "update.available_title": "Actualización disponible",
+  "update.available_text": "ScanX {version} está disponible. Estás usando la versión {current}.",
+  "update.notes": "Novedades",
+  "update.no_notes": "Las notas de la versión están en la página de GitHub de la versión.",
+  "update.open_release": "Abrir la página de la versión",
+  "update.later": "Más tarde"
 }

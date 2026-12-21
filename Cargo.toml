@@ -1,6 +1,6 @@
 [package]
 name = "scanx"
-version = "1.0.0"
+version = "1.2.0"
 edition = "2021"
 rust-version = "1.88"
 description = "Universal downloader and reader for manga, comics, webtoons, graphic novels and BD: localized command line and native desktop GUI."

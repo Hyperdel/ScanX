@@ -6,7 +6,7 @@
 
 use eframe::egui::Color32;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ThemeKey {
     Light,
     Dark,
@@ -29,6 +29,22 @@ impl ThemeKey {
             ThemeKey::EinkPaper => "theme.eink_paper",
             ThemeKey::EinkNight => "theme.eink_night",
         }
+    }
+
+    /// Stable identifier stored in `config.json` (never the localized label).
+    pub fn key(self) -> &'static str {
+        match self {
+            ThemeKey::Light => "light",
+            ThemeKey::Dark => "dark",
+            ThemeKey::EinkPaper => "eink_paper",
+            ThemeKey::EinkNight => "eink_night",
+        }
+    }
+
+    /// Parse a stored identifier; unknown values return `None`.
+    pub fn from_key(key: &str) -> Option<ThemeKey> {
+        let wanted = key.trim().to_ascii_lowercase();
+        THEME_ORDER.into_iter().find(|theme| theme.key() == wanted)
     }
 
     pub fn is_dark(self) -> bool {

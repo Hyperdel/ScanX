@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "ScanX"
-VERSION = "1.0.0"
+VERSION = "1.2.0"
 RELEASES_URL = "https://github.com/hyperdel/ScanX/releases/latest"
 
 MISSING_MESSAGE = (

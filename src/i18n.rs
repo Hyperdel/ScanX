@@ -341,6 +341,22 @@ fn arabic_forms(ch: char) -> Option<[u32; 4]> {
         .map(|(_, forms)| *forms)
 }
 
+/// Harakat, shadda, sukun and the other Arabic combining marks: they never
+/// join and stay attached to the letter they follow.
+pub fn is_arabic_mark(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x0610..=0x061A
+            | 0x064B..=0x065F
+            | 0x0670
+            | 0x06D6..=0x06DC
+            | 0x06DF..=0x06E4
+            | 0x06E7
+            | 0x06E8
+            | 0x06EA..=0x06ED
+    )
+}
+
 fn joins_previous(ch: char) -> bool {
     arabic_forms(ch).map(|f| f[1] != 0).unwrap_or(false)
 }
@@ -353,27 +369,68 @@ fn code_to_char(code: u32, fallback: char) -> char {
     char::from_u32(code).unwrap_or(fallback)
 }
 
+/// Next letter after `from`, skipping diacritics.
+fn next_base(chars: &[char], from: usize) -> Option<(usize, char)> {
+    (from..chars.len())
+        .map(|index| (index, chars[index]))
+        .find(|(_, ch)| !is_arabic_mark(*ch))
+}
+
+/// Previous letter before `before`, skipping diacritics.
+fn prev_base(chars: &[char], before: usize) -> Option<char> {
+    chars[..before]
+        .iter()
+        .rev()
+        .copied()
+        .find(|ch| !is_arabic_mark(*ch))
+}
+
+/// Lam + Alef ligatures: `[isolated, final]` for آ أ إ ا.
+fn lam_alef(alef: char) -> Option<[u32; 2]> {
+    Some(match alef {
+        '\u{0622}' => [0xFEF5, 0xFEF6],
+        '\u{0623}' => [0xFEF7, 0xFEF8],
+        '\u{0625}' => [0xFEF9, 0xFEFA],
+        '\u{0627}' => [0xFEFB, 0xFEFC],
+        _ => return None,
+    })
+}
+
+/// Replace Arabic letters with their contextual presentation forms (Unicode
+/// block FExx). Diacritics are skipped when deciding whether two letters join
+/// but are kept in the output, attached to their letter.
 pub fn shape_arabic(input: &str) -> String {
     let chars: Vec<char> = input.chars().collect();
     let mut out = String::with_capacity(input.len() * 2);
     let mut index = 0;
     while index < chars.len() {
         let ch = chars[index];
-        // Lam + Alef ligature.
-        if ch == 'ل' && index + 1 < chars.len() && chars[index + 1] == 'ا' {
-            let prev_connects = index > 0 && joins_next(chars[index - 1]);
-            out.push(if prev_connects {
-                '\u{FEFC}'
-            } else {
-                '\u{FEFB}'
-            });
-            index += 2;
+        if is_arabic_mark(ch) {
+            out.push(ch);
+            index += 1;
             continue;
+        }
+        if ch == 'ل' {
+            if let Some((next_index, next)) = next_base(&chars, index + 1) {
+                if let Some(forms) = lam_alef(next) {
+                    let prev_connects = prev_base(&chars, index).map(joins_next).unwrap_or(false);
+                    let code = if prev_connects { forms[1] } else { forms[0] };
+                    out.push(code_to_char(code, ch));
+                    // Keep any diacritics that sat between the lam and the alef.
+                    for mark in &chars[index + 1..next_index] {
+                        out.push(*mark);
+                    }
+                    index = next_index + 1;
+                    continue;
+                }
+            }
         }
         match arabic_forms(ch) {
             Some(forms) => {
-                let prev_connects = index > 0 && joins_next(chars[index - 1]);
-                let next_connects = index + 1 < chars.len() && joins_previous(chars[index + 1]);
+                let prev_connects = prev_base(&chars, index).map(joins_next).unwrap_or(false);
+                let next_connects = next_base(&chars, index + 1)
+                    .map(|(_, next)| joins_previous(next))
+                    .unwrap_or(false);
                 let connects_next = forms[2] != 0 && next_connects;
                 let code = match (prev_connects, connects_next) {
                     (true, true) => forms[3],
@@ -391,10 +448,56 @@ pub fn shape_arabic(input: &str) -> String {
     out
 }
 
-fn has_arabic(text: &str) -> bool {
+pub fn contains_arabic(text: &str) -> bool {
     text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c))
 }
 
+/// Bracket mirroring (bidi rule L4). `unicode-bidi` only computes levels and
+/// run order; the renderer has to swap paired punctuation inside RTL runs.
+fn mirror(ch: char) -> char {
+    match ch {
+        '(' => ')',
+        ')' => '(',
+        '[' => ']',
+        ']' => '[',
+        '{' => '}',
+        '}' => '{',
+        '⟨' => '⟩',
+        '⟩' => '⟨',
+        '«' => '»',
+        '»' => '«',
+        '‹' => '›',
+        '›' => '‹',
+        '≤' => '≥',
+        '≥' => '≤',
+        other => other,
+    }
+}
+
+/// Reverse one right-to-left run for left-to-right drawing. Letters followed
+/// by diacritics form one cluster so marks stay on their letter, and paired
+/// brackets are mirrored (bidi rule L4). `unicode-bidi` only hands back the
+/// runs; reversing and mirroring them is the renderer's job.
+fn reverse_rtl(text: &str) -> String {
+    let mut clusters: Vec<String> = Vec::new();
+    for ch in text.chars() {
+        if is_arabic_mark(ch) {
+            match clusters.last_mut() {
+                Some(last) => last.push(ch),
+                None => clusters.push(ch.to_string()),
+            }
+        } else {
+            clusters.push(mirror(ch).to_string());
+        }
+    }
+    clusters.into_iter().rev().collect()
+}
+
+/// Visually reorder one logical line for egui, which draws glyphs strictly
+/// left to right: runs come back in visual order (bidi rule L2). Runs at an
+/// odd (right-to-left) level are reversed and mirrored; runs at an even level
+/// (Latin words such as `CBZ`, numbers such as `1,5,10`) are already in
+/// reading order and are copied unchanged.
 fn reorder_line(line: &str) -> String {
     if line.is_empty() {
         return String::new();
@@ -403,10 +506,15 @@ fn reorder_line(line: &str) -> String {
     let Some(para) = bidi.paragraphs.first() else {
         return line.to_string();
     };
-    let (_levels, runs) = bidi.visual_runs(para, para.range.clone());
-    let mut out = String::with_capacity(line.len());
+    let (levels, runs) = bidi.visual_runs(para, para.range.clone());
+    let mut out = String::with_capacity(line.len() + 8);
     for run in runs {
-        out.push_str(&line[run]);
+        let slice = &line[run.clone()];
+        if levels[run.start].is_rtl() {
+            out.push_str(&reverse_rtl(slice));
+        } else {
+            out.push_str(slice);
+        }
     }
     out
 }
@@ -414,7 +522,7 @@ fn reorder_line(line: &str) -> String {
 /// Presentation-form + visually ordered text for widgets that draw left-to-right.
 /// Text without Arabic letters is returned unchanged.
 pub fn shape_display(text: &str) -> String {
-    if !has_arabic(text) {
+    if !contains_arabic(text) {
         return text.to_string();
     }
     let shaped = shape_arabic(text);
@@ -423,4 +531,89 @@ pub fn shape_display(text: &str) -> String {
         .map(reorder_line)
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arabic_word_is_joined_and_reversed_for_egui() {
+        // داكن: dal isolated, alef isolated, kaf initial, noon final, drawn
+        // left to right in visual order (noon first).
+        assert_eq!(shape_display("داكن"), "\u{FEE6}\u{FEDB}\u{FE8D}\u{FEA9}");
+        // Connected letters inside one word (العربية).
+        let word = shape_display("العربية");
+        assert_eq!(word.chars().count(), 7);
+        assert!(word.starts_with('\u{FE94}')); // final teh marbuta first
+        assert!(word.ends_with('\u{FE8D}')); // isolated alef last
+    }
+
+    #[test]
+    fn mixed_text_keeps_latin_runs_and_mirrors_parentheses() {
+        // Visual order left to right: "(ar)", a space, the Arabic word.
+        let text = shape_display("العربية (ar)");
+        assert!(text.starts_with("(ar) "), "got {:?}", text);
+        assert!(text.ends_with('\u{FE8D}'), "got {:?}", text);
+        let js = shape_display("تشغيل (JavaScript)");
+        assert!(js.contains("(JavaScript)"), "got {:?}", js);
+        let example = shape_display("مثال (1)");
+        assert!(example.contains("(1)"), "got {:?}", example);
+    }
+
+    #[test]
+    fn numbers_stay_in_logical_order() {
+        // Digits in an Arabic sentence are isolated by the bidi algorithm as
+        // left-to-right (even level) runs, so `1,5,10` keeps its reading order
+        // and is never turned into `01,5,1`. The `-` between two numbers
+        // resolves as an Arabic separator, so the line reads right to left as
+        // "مثل: 1,5,10-12".
+        let text = shape_display("مثل: 1,5,10-12");
+        assert!(text.contains("1,5,10"), "got {:?}", text);
+        assert!(text.contains("12"), "got {:?}", text);
+        assert!(!text.contains("01,5,1"), "digit order broken: {:?}", text);
+        assert!(text.ends_with(" :ﻞﺜﻣ"), "got {:?}", text);
+        // Without the hyphen the whole number list is one left-to-right run.
+        let plain = shape_display("مثال: 1,5,10");
+        assert!(plain.starts_with("1,5,10 "), "got {:?}", plain);
+    }
+
+    #[test]
+    fn lam_alef_ligature_and_diacritics() {
+        assert_eq!(shape_display("لا"), "\u{FEFB}");
+        // The kasra/shadda after za must stay on the za after reordering.
+        let text = shape_display("نزِّل");
+        let chars: Vec<char> = text.chars().collect();
+        let za = chars
+            .iter()
+            .position(|c| *c == '\u{FEB0}')
+            .expect("final za");
+        assert!(chars[za + 1..].iter().take(2).all(|c| is_arabic_mark(*c)));
+    }
+
+    #[test]
+    fn latin_text_is_untouched() {
+        for plain in ["ScanX", "CBZ", "1,5,10-12", "downloads/chapter.cbz", ""] {
+            assert_eq!(shape_display(plain), plain);
+        }
+    }
+
+    #[test]
+    fn shaped_output_contains_no_joining_letters() {
+        // Every Arabic letter that has presentation forms must be replaced, so
+        // egui never receives a context-dependent letter.
+        for text in [
+            "داكن",
+            "فتح CBZ...",
+            "الصيغة: CBZ PDF صور فقط",
+            "مجلد الإخراج",
+        ] {
+            let shaped = shape_display(text);
+            assert!(
+                !shaped.chars().any(|c| arabic_forms(c).is_some()),
+                "unshaped letter left in {:?}",
+                shaped
+            );
+        }
+    }
 }

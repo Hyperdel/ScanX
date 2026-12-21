@@ -260,5 +260,12 @@
   "error.rotation_format": "形式 {ext} は回転に対応していません。",
   "error.unsupported_format": "出力形式 \"{fmt}\" はサポートされていません（対応形式：cbz、pdf）。",
   "error.render_missing": "ブラウザーレンダリングには Chrome または Chromium が必要です。Google Chrome または Chromium をインストールし、google-chrome・chromium・chrome のいずれかが PATH にあることを確認してください。",
-  "error.unexpected": "予期しないエラー：{error}"
+  "error.unexpected": "予期しないエラー：{error}",
+
+  "update.available_title": "アップデートがあります",
+  "update.available_text": "ScanX {version} が利用可能です。現在のバージョンは {current} です。",
+  "update.notes": "新機能",
+  "update.no_notes": "リリースノートは GitHub のリリースページにあります。",
+  "update.open_release": "リリースページを開く",
+  "update.later": "後で"
 }

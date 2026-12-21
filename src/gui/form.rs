@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use eframe::egui::{self, RichText, Stroke, Ui};
 
-use super::{col, fill_width, row, sh, ScanxApp, Status, Tab};
+use super::{col, fill_width, row, sh, sh_wrap, widgets, ScanxApp, Status, Tab};
 use crate::core::{is_valid_url, parse_eink, parse_pages, safe_name, slug_for};
 use crate::i18n::Translator;
 use crate::themes::Theme;
@@ -215,7 +215,7 @@ fn heading(ui: &mut Ui, pal: &Theme, text: &str) {
 
 fn hint(ui: &mut Ui, rtl: bool, pal: &Theme, text: &str) {
     col(ui, rtl, |ui| {
-        ui.label(RichText::new(text.to_string()).size(11.5).color(pal.muted));
+        sh_wrap(ui, text, 11.5, pal.muted, fill_width(ui));
     });
 }
 
@@ -451,30 +451,36 @@ impl ScanxApp {
                 let cbz = self.label("gui.format_cbz");
                 let pdf = self.label("gui.format_pdf");
                 let images = self.label("gui.format_images");
-                ui.radio_value(
+                widgets::radio_value(
+                    ui,
+                    rtl,
                     &mut self.form.format,
                     OutputFormat::Cbz,
-                    RichText::new(cbz).color(pal.text),
+                    cbz,
+                    pal.text,
                 );
-                ui.radio_value(
+                widgets::radio_value(
+                    ui,
+                    rtl,
                     &mut self.form.format,
                     OutputFormat::Pdf,
-                    RichText::new(pdf).color(pal.text),
+                    pdf,
+                    pal.text,
                 );
-                ui.radio_value(
+                widgets::radio_value(
+                    ui,
+                    rtl,
                     &mut self.form.format,
                     OutputFormat::Images,
-                    RichText::new(images).color(pal.text),
+                    images,
+                    pal.text,
                 );
             });
             let keep_label = self.label("gui.keep_images");
-            ui.add_enabled(
-                self.form.format != OutputFormat::Images,
-                egui::Checkbox::new(
-                    &mut self.form.keep_images,
-                    RichText::new(keep_label).color(pal.text),
-                ),
-            );
+            let keep_enabled = self.form.format != OutputFormat::Images;
+            ui.add_enabled_ui(keep_enabled, |ui| {
+                widgets::checkbox(ui, rtl, &mut self.form.keep_images, keep_label, pal.text);
+            });
 
             row(ui, rtl, |ui| {
                 let rotation_label = self.label("gui.rotation_label");
@@ -502,10 +508,7 @@ impl ScanxApp {
             });
 
             let render_label = self.label("gui.render_check");
-            ui.checkbox(
-                &mut self.form.render,
-                RichText::new(render_label).color(pal.text),
-            );
+            widgets::checkbox(ui, rtl, &mut self.form.render, render_label, pal.text);
         });
 
         ui.add_space(10.0);
@@ -555,14 +558,14 @@ impl ScanxApp {
                 ui.label(RichText::new(retries_hint).size(11.5).color(pal.muted));
             });
             let skip_label = self.label("gui.skip_existing");
-            ui.checkbox(
-                &mut self.form.skip_existing,
-                RichText::new(skip_label).color(pal.text),
-            );
+            widgets::checkbox(ui, rtl, &mut self.form.skip_existing, skip_label, pal.text);
             let partial_label = self.label("gui.allow_partial");
-            ui.checkbox(
+            widgets::checkbox(
+                ui,
+                rtl,
                 &mut self.form.allow_partial,
-                RichText::new(partial_label).color(pal.text),
+                partial_label,
+                pal.text,
             );
         });
 
