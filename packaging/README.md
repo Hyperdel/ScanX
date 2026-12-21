@@ -35,10 +35,15 @@ makensis -DAPP_VERSION=1.0.0 -DAPP_VERSION_4=1.0.0.0 \
 
 `-DROOT=…` overrides the repository root the script finds `LICENSE`, `README.md`, `assets/brand/scanx.ico`
 and the output folder `dist/` under, and `-DSCANX_EXE=…` overrides the default `target/release/scanx.exe`.
-Pass both as **absolute** paths in any scripted build: makensis does not resolve relative paths the same way
-on every platform (the release workflow passes `ROOT` and `SCANX_EXE` as absolute paths for that reason).
 Both `/DNAME=VALUE` and `-DNAME=VALUE` are accepted. On Windows you can also simply build with
 `cargo build --release`, put `scanx.exe` in `target\release\` and omit both overrides.
+
+**Path style matters to NSIS.** The script picks the separator of the machine makensis runs on
+(`\` on Windows, `/` on Linux and macOS — NSIS defines `NSIS_WIN32_MAKENSIS` only on Windows) and uses it
+for every path it builds. Any path you pass yourself (`-DROOT`, `-DSCANX_EXE`) must use that same native
+style: `-DROOT=D:\src\ScanX` on Windows, `-DROOT="$PWD"` on Linux/macOS. Mixed or foreign separators make
+NSIS report `no files found` (Windows) — e.g. `D:\repo/LICENSE` or `./LICENSE`. The release workflow passes
+`D:\...` on Windows and `$GITHUB_WORKSPACE` on Linux, so each build uses its native style.
 
 What `ScanX.nsi` does:
 

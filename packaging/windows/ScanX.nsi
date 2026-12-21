@@ -24,25 +24,25 @@ SetCompressor /SOLID lzma
 !define APP_PUBLISHER "hyperdel"
 !define APP_URL "https://github.com/hyperdel/ScanX"
 !define APP_EXE "ScanX.exe"
-; Repository root. makensis starts in this script's folder (packaging/windows),
-; so by default ROOT is two levels up; build scripts can override it with
-; /DROOT=C:\path\to\ScanX or /DROOT=/home/me/ScanX (absolute; either separator
-; style). makensis is told to enter that folder (!cd), and every path below is
-; written relative to it ("./..."). The script therefore never joins ROOT with
-; a forward slash itself: on Windows that would produce mixed paths such as
-; "D:\repo/LICENSE", which Windows refuses to open ("no files found").
-!ifdef ROOT
-  ; Absolute path from /DROOT=... (the value may use either separator style).
-  !cd "${ROOT}"
+; Native path separator of the machine makensis runs on. Do not replace this
+; with a literal slash anywhere below: Windows NSIS only recognises backslashes
+; in File/OutFile paths and reports "no files found" for anything else
+; ("D:\repo/LICENSE" and "./LICENSE" both fail on Windows). NSIS defines
+; NSIS_WIN32_MAKENSIS only when makensis.exe runs on Windows.
+!ifdef NSIS_WIN32_MAKENSIS
+  !define SEP "\"
 !else
-  ; makensis starts in this script's folder (packaging/windows).
-  !cd ".."
-  !cd ".."
+  !define SEP "/"
 !endif
-!ifdef ROOT
-  !undef ROOT
+
+; Repository root, two levels above this script. It is relative because
+; makensis always starts compiling in the script's folder (packaging/windows),
+; whatever directory it was launched from. Build scripts may override it with
+; an absolute path in the native style: /DROOT=C:\path\to\ScanX on Windows,
+; /DROOT=/home/me/ScanX on Linux/macOS.
+!ifndef ROOT
+  !define ROOT "..${SEP}.."
 !endif
-!define ROOT "."
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ScanX"
 
 !ifndef APP_VERSION
@@ -53,7 +53,12 @@ SetCompressor /SOLID lzma
   !define APP_VERSION_4 "1.0.0.0"
 !endif
 !ifndef SCANX_EXE
-  !define SCANX_EXE "${ROOT}/target/release/scanx.exe"
+  !define SCANX_EXE "${ROOT}${SEP}target${SEP}release${SEP}scanx.exe"
+!endif
+
+!if /FileExists "${ROOT}${SEP}LICENSE"
+!else
+  !error "ScanX repository not found at ${ROOT} (LICENSE is missing). Pass /DROOT=<path to the ScanX repository>."
 !endif
 
 !if /FileExists "${SCANX_EXE}"
@@ -63,7 +68,7 @@ SetCompressor /SOLID lzma
 
 Name "${APP_NAME} ${APP_VERSION}"
 Caption "${APP_NAME} ${APP_VERSION} Setup"
-OutFile "${ROOT}/dist/ScanX-Setup.exe"
+OutFile "${ROOT}${SEP}dist${SEP}ScanX-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP_NAME}"
 InstallDirRegKey HKCU "Software\${APP_NAME}" "InstallDir"
 RequestExecutionLevel user
@@ -83,8 +88,8 @@ VIAddVersionKey "Comments" "${APP_URL}"
 
 ; ------------------------------------------------------------------ interface
 
-!define MUI_ICON "${ROOT}/assets/brand/scanx.ico"
-!define MUI_UNICON "${ROOT}/assets/brand/scanx.ico"
+!define MUI_ICON "${ROOT}${SEP}assets${SEP}brand${SEP}scanx.ico"
+!define MUI_UNICON "${ROOT}${SEP}assets${SEP}brand${SEP}scanx.ico"
 !define MUI_ABORTWARNING
 
 !define MUI_WELCOMEPAGE_TITLE "Welcome to the ${APP_NAME} ${APP_VERSION} installer"
@@ -100,7 +105,7 @@ VIAddVersionKey "Comments" "${APP_URL}"
 !define MUI_FINISHPAGE_LINK_LOCATION "${APP_URL}"
 
 !insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_LICENSE "${ROOT}/LICENSE"
+!insertmacro MUI_PAGE_LICENSE "${ROOT}${SEP}LICENSE"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -120,8 +125,8 @@ Section "ScanX (required)" SecMain
   ; The executable is built as a Windows GUI program: double-clicking it opens
   ; only the ScanX window. Start Menu and desktop shortcuts use its embedded icon.
   File "/oname=${APP_EXE}" "${SCANX_EXE}"
-  File "/oname=LICENSE.txt" "${ROOT}/LICENSE"
-  File "/oname=README.md" "${ROOT}/README.md"
+  File "/oname=LICENSE.txt" "${ROOT}${SEP}LICENSE"
+  File "/oname=README.md" "${ROOT}${SEP}README.md"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   ; Uninstall information for Settings > Apps > Installed apps (per-user).

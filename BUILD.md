@@ -72,10 +72,11 @@ makensis /DAPP_VERSION=1.0.0 /DAPP_VERSION_4=1.0.0.0 packaging\windows\ScanX.nsi
 
 Result: `dist\ScanX-Setup.exe`. NSIS (`makensis`) runs on Windows, Linux and macOS, so the same
 [`packaging/windows/ScanX.nsi`](packaging/windows/ScanX.nsi) also builds the installer on a Linux machine
-from a cross-compiled executable — pass the full paths,
-`-DROOT="$PWD" -DSCANX_EXE="$PWD/target/x86_64-pc-windows-gnu/release/scanx.exe"` (see
-[packaging/README.md](packaging/README.md)). The release workflow does the same, so it never depends on how
-makensis resolves relative paths on a given platform. The script:
+from a cross-compiled executable — pass the full paths in the native style of that machine,
+`-DROOT="$PWD" -DSCANX_EXE="$PWD/target/x86_64-pc-windows-gnu/release/scanx.exe"` on Linux/macOS,
+`-DROOT=D:\src\ScanX` on Windows (see [packaging/README.md](packaging/README.md)). The script itself uses
+the separator of the system makensis runs on (`\` on Windows, `/` elsewhere), because Windows NSIS rejects
+paths that mix the two. The script:
 
 - installs `scanx.exe` as `ScanX.exe` in `%LOCALAPPDATA%\Programs\ScanX`; the install is per-user and needs
   no administrator rights (a custom folder can be chosen on the directory page),
