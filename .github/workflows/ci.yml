@@ -1,0 +1,65 @@
+name: CI
+
+# Runs on every push to main and on every pull request:
+#   * format check (rustfmt) and lint (clippy, warnings are reported but do not fail)
+#   * debug build + unit tests on Linux, Windows and macOS
+#     (the tests include a headless egui sweep over English, Arabic and Japanese)
+#   * locale catalog validation (--check-locales)
+#   * the Python launchers, exercised against the debug binary
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable) with rustfmt and clippy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (warnings are reported, not fatal)
+        run: cargo clippy --all-targets
+
+      - name: Build
+        run: cargo build --verbose
+
+      - name: Unit tests (including the headless GUI test)
+        run: cargo test --verbose
+
+      - name: Locale catalogs
+        run: cargo run -- --check-locales
+
+      - name: Python launchers (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m py_compile python/scanx_launcher.py python/scanx.py python/ScanX.pyw
+          SCANX_BIN="$PWD/target/debug/scanx" python3 python/scanx.py --check-locales
+          SCANX_BIN="$PWD/target/debug/scanx" python3 python/ScanX.pyw --check-locales

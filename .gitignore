@@ -1,0 +1,27 @@
+# Rust build output
+/target
+**/*.rs.bk
+
+# Packaging output (installers, DMGs, AppImages, tarballs)
+/dist
+
+# Python caches from the launchers
+__pycache__/
+*.py[cod]
+
+# Source archive built by scripts/make-source-zip.py, and any installer copied to the root
+/ScanX.zip
+/ScanX-Setup.exe
+
+# Local downloads and scratch files
+/downloads
+*.cbz
+*.pdf
+*.part
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ScanX
+GenericName=Comic & Manga Downloader and Reader
+Comment=Universal downloader and reader for manga, comics, webtoons, graphic novels and BD
+Exec=ScanX
+Icon=scanx
+Terminal=false
+Categories=Graphics;Viewer;Network;FileTransfer;
+Keywords=manga;comics;webtoons;graphic-novels;bd;cbz;pdf;downloader;reader;
+StartupNotify=true

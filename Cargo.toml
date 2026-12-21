@@ -1,0 +1,39 @@
+[package]
+name = "scanx"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Universal downloader and reader for manga, comics, webtoons, graphic novels and BD: localized command line and native desktop GUI."
+license = "MIT"
+authors = ["hyperdel"]
+repository = "https://github.com/hyperdel/ScanX"
+homepage = "https://github.com/hyperdel/ScanX"
+readme = "README.md"
+keywords = ["manga", "comics", "webtoons", "downloader", "cbz"]
+categories = ["command-line-utilities", "multimedia::images"]
+# Files kept out of a `cargo package` tarball (the GitHub repository keeps them).
+exclude = ["/uploads", "/ScanX.zip", "/AGENTS.md", "/packaging", "/scripts", "/python", "/checklist.md", "/.github", "/dist"]
+
+[[bin]]
+name = "scanx"
+path = "src/main.rs"
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "gzip"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
+zip = { version = "0.6", default-features = false, features = ["deflate"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+eframe = "0.29"
+ctrlc = "3"
+unicode-bidi = "0.3"
+
+# Used by build.rs to embed assets/brand/scanx.ico and the version resource into
+# ScanX.exe. Only invoked when the target OS is Windows (see build.rs).
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 2
+strip = true
